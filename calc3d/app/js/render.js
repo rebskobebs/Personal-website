@@ -52,7 +52,7 @@ export function buildRow(info, row, view, S) {
       });
     }
     const surf = G.gridMesh(grid, color, {
-      zSpan: zMax, jump: axis === 'z' ? zMax * 3 : Infinity, opacity: row.opts.opacity ?? 0.86,
+      zSpan: zMax, jump: axis === 'z' ? zMax * 3 : Infinity, wire: true, opacity: row.opts.opacity ?? 1,
     });
     surf.userData.mesh.userData = { rowId: row.id, pickable: axis === 'z' || !!info.curve2d };
     group.add(surf);
@@ -81,7 +81,7 @@ export function buildRow(info, row, view, S) {
       const u = u0 + ((u1 - u0) * i) / N; const v = v0 + ((v1 - v0) * j) / N;
       return [fx(0, 0, 0, 0, u, v), fy(0, 0, 0, 0, u, v), fz(0, 0, 0, 0, u, v)];
     });
-    group.add(G.gridMesh(grid, color, { zSpan: zMax, opacity: row.opts.opacity ?? 0.86 }));
+    group.add(G.gridMesh(grid, color, { zSpan: zMax, wire: true, opacity: row.opts.opacity ?? 1 }));
   } else if (info.kind === 'pcurve') {
     const o = row.opts;
     const t0 = num(o.tmin ?? '0', S, 0); const t1 = num(o.tmax ?? '2pi', S, 2 * Math.PI);

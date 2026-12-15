@@ -96,12 +96,11 @@ export function initInteract(app) {
       h = r ? { rowId: r.id, target: 'pcurve' } : null;
     }
     if (h && h.target === tool.target) {
-      tool.apply(app, h.rowId, h);
+      app.applyTool(tool, h.rowId, h);
       app.toast(`${tool.name} added at (${h.x?.toFixed?.(2) ?? ''}${h.target === 'surface' ? `, ${h.y.toFixed(2)}` : ''})`.replace(' at ()', ''));
     } else {
       const want = { surface: 'a surface z = f(x, y)', curve: 'a curve y = f(x)', pcurve: 'a space curve' }[tool.target];
-      app.addToolExample(tool);
-      app.toast(`No ${want.replace(/^an? /, '')} there, so an example was added. Drop tools onto ${want}.`);
+      app.toast(`Drop this tool onto ${want}.`);
     }
   });
 
@@ -119,7 +118,7 @@ export function initInteract(app) {
     if (k === 'theta') { state.probe.theta = (v * Math.PI) / 180; e.target.nextElementSibling.textContent = `${v}°`; } else state.probe[k] = v;
     app.refreshProbeOnly();
   });
-  card.addEventListener('change', () => { app.refreshProbeOnly(); app.commit(); });
+  card.addEventListener('change', () => app.commit());
 
   let move = null;
   card.addEventListener('pointerdown', (e) => {

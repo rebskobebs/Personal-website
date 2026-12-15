@@ -14,7 +14,12 @@ import traceback
 import js
 
 __all__ = ['rgb', 'drawRect', 'drawCircle', 'drawLine', 'drawPolygon',
-           'drawLabel', 'runApp', 'app', 'pygameEvent']
+           'drawLabel', 'runApp', 'app', 'pygameEvent', 'rounded']
+
+
+def rounded(value):
+    # CMU Graphics rounds halfway values away from zero.
+    return int(value + (0.5 if value >= 0 else -0.5))
 
 
 class rgb:

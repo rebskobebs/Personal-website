@@ -1,5 +1,4 @@
-// The Tools and Shapes menus. A tool can be clicked (adds a worked
-// example) or dragged onto a surface or curve in the view (applies there).
+// Tools apply to an equation, either by click or by dropping on the graph.
 
 const show = (o) => ({ plane: false, traces: false, grad: false, dir: false, normal: false, ...o });
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -89,7 +88,7 @@ export const SHAPES = [
 
 // Which tool targets fit a parsed row
 export function targetOf(info) {
-  if (!info) return null;
+  if (!info || info.free?.length) return null;
   if (info.curve2d) return 'curve';
   if ((info.kind === 'surface' && info.axis === 'z') || (info.kind === 'fdef' && info.fn)) return 'surface';
   if (info.kind === 'pcurve') return 'pcurve';

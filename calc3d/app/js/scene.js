@@ -21,9 +21,9 @@ export class View {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 1.5));
-    const key = new THREE.DirectionalLight(0xffffff, 1.7);
-    key.position.set(0.3, 0.6, 1);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb1bed4, 1.15));
+    const key = new THREE.DirectionalLight(0xffffff, 2.3);
+    key.position.set(-0.85, 0.9, 0.75);
     this.camera.add(key); this.scene.add(this.camera);
 
     this.content = new THREE.Group(); this.scene.add(this.content);

@@ -19,7 +19,7 @@ export function surfaceCard(el, info, probe, p) {
   const inputs = `<label>x <input type="number" step="0.1" data-k="x" value="${+p.x.toFixed(4)}"></label>
     <label>y <input type="number" step="0.1" data-k="y" value="${+p.y.toFixed(4)}"></label>`;
   if (![p.z, p.fx, p.fy].every(ok)) {
-    el.innerHTML = `${head('Point P', inputs, min)}<p class="muted">f isn't defined at (${n(p.x)}, ${n(p.y)}). Drag P somewhere else.</p>`;
+    el.innerHTML = `${head('Point P', inputs, min)}<p class="muted">${ok(p.z) ? 'No finite partial derivatives here.' : 'Outside the function’s domain.'} Change x or y to move P.</p>`;
     return;
   }
   const show = probe.show;

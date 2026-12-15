@@ -51,11 +51,11 @@ export function gridMesh(grid, color, { zSpan, jump = Infinity, opacity = 1, wir
   geo.setIndex(index);
   geo.computeVertexNormals();
   // height colours: darker low, lighter high
-  const base = new THREE.Color(color); const hsl = {}; base.getHSL(hsl);
+  const base = new THREE.Color(color);
   const cols = new Float32Array(pos.length);
   for (let k = 0; k < valid.length; k++) {
     const t = Math.min(1, Math.max(0, (pos[3 * k + 2] / zSpan + 1) / 2));
-    tmpColor.copy(base); void t; void hsl; // one colour; the light does the shading
+    tmpColor.copy(base).multiplyScalar(0.55 + 0.9 * t);
     cols[3 * k] = tmpColor.r; cols[3 * k + 1] = tmpColor.g; cols[3 * k + 2] = tmpColor.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
@@ -173,7 +173,7 @@ export function implicitMesh(F, box, n, color, zSpan) {
   const positions = new Float32Array(out);
   const normals = new Float32Array(out.length);
   const colors = new Float32Array(out.length);
-  const base = new THREE.Color(color); const hsl = {}; base.getHSL(hsl);
+  const base = new THREE.Color(color);
   const h = Math.max(dx, dy, dz) * 0.5;
   for (let p = 0; p < out.length; p += 9) {
     const g = [0, 1, 2].map((q) => grad(F, out[p + 3 * q], out[p + 3 * q + 1], out[p + 3 * q + 2], h));
@@ -190,7 +190,7 @@ export function implicitMesh(F, box, n, color, zSpan) {
       const len = Math.hypot(...g[q]) || 1;
       normals[p + 3 * q] = g[q][0] / len; normals[p + 3 * q + 1] = g[q][1] / len; normals[p + 3 * q + 2] = g[q][2] / len;
       const t = Math.min(1, Math.max(0, (positions[p + 3 * q + 2] / zSpan + 1) / 2));
-      tmpColor.copy(base); void t;
+      tmpColor.copy(base).multiplyScalar(0.55 + 0.9 * t);
       colors[p + 3 * q] = tmpColor.r; colors[p + 3 * q + 1] = tmpColor.g; colors[p + 3 * q + 2] = tmpColor.b;
     }
   }
@@ -198,7 +198,7 @@ export function implicitMesh(F, box, n, color, zSpan) {
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mesh = new THREE.Mesh(geo, material(0xffffff, { vertexColors: true, opacity: 0.82 }));
+  const mesh = new THREE.Mesh(geo, material(0xffffff, { vertexColors: true }));
   mesh.material.depthWrite = true;
   const group = new THREE.Group(); group.add(mesh); group.userData.mesh = mesh;
   return group;

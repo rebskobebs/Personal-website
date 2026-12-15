@@ -50,7 +50,7 @@ const chip = (k, t, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${k
 
 function signature(row, info, L) {
   const o = row.opts;
-  return [info?.kind, info?.axis, info?.name, info?.curve2d, info?.min, info?.max, !!o.integral, !!o.area, o.tpoint != null,
+  return [info?.kind, !!info?.branch, !!info?.fn, info?.free?.length, info?.axis, info?.name, info?.curve2d, info?.min, info?.max, !!o.integral, !!o.area, o.tpoint != null,
     !!o.contours, !!o.gradField, !!o.crit, !!o.playing, row.probe, L].join('|');
 }
 
@@ -135,9 +135,16 @@ export class RowList {
       return `<div class="slider"><button class="play" data-act="play" title="Play" aria-label="Play">${o.playing ? '❚❚' : '▶'}</button>
         <span class="end">${fmt(info.min, 3)}</span><input type="range" class="rng" data-k="value" min="${info.min}" max="${info.max}" step="any" value="${info.value}" aria-label="${info.name}"><span class="end">${fmt(info.max, 3)}</span></div>`;
     }
+    if (info.branch) {
+      return `<div class="tools"><span class="tools-label">Choose a branch for calculus</span>
+        ${chip('upper', 'Upper (+√)')}${chip('lower', 'Lower (−√)')}</div>`;
+    }
+    if (info.kind === 'implicit' || (info.kind === 'surface' && info.axis !== 'z' && !info.curve2d) || info.kind === 'psurface') {
+      return '<div class="muted small">Partial derivatives and tangent planes need a surface written as z = f(x, y).</div>';
+    }
     if (isZSurface(info)) {
       let h = `<div class="tools"><span class="tools-label">Use a tool:</span>
-        ${chip('probe', 'Point &amp; tangent plane', row.probe)}${chip('contours', 'Level curves', o.contours)}${chip('gradField', '∇ Gradient field', o.gradField)}${chip('crit', 'Critical points', o.crit)}${chip('integral', '∬ Double integral', o.integral)}</div>`;
+        ${chip('probe', 'Point &amp; tangent plane', row.probe)}${chip('partials', 'Partial derivatives')}${chip('gradient', 'Gradient')}${chip('directional', 'Directional derivative')}${chip('contours', 'Level curves', o.contours)}${chip('gradField', '∇ Gradient field', o.gradField)}${chip('crit', 'Critical points', o.crit)}${chip('integral', '∬ Double integral', o.integral)}</div>`;
       if (o.integral) {
         const I = o.integral;
         const L = this.app.state.L;

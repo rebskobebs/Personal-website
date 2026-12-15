@@ -296,7 +296,10 @@ def parseInput(text):
     # ('blank', None), ('point', (x, y, z)),
     # ('equation', (leftTokens, rightTokens)), ('tool', Tool object) or
     # ('slider', Slider object).
-    s = text.strip()
+    s = (text.strip().replace('²', '^2').replace('³', '^3')
+         .replace('**', '^').replace('√', 'sqrt').replace('−', '-').replace('×', '*'))
+    if s.startswith('f(x,y)') or s.startswith('f(x, y)'):
+        s = 'z' + s[s.index(')') + 1:]
     if s == '':
         return ('blank', None)
     elif getFirstWord(s) in TOOL_WORDS:
@@ -309,9 +312,9 @@ def parseInput(text):
         return ('point', parsePoint(s))
     elif s.startswith('func') or '=' in s:
         return ('equation', parseEquation(s))
-    elif s.startswith('('):
+    elif s.startswith('(') and ',' in s:
         return ('point', parsePoint(s))
-    raise InputError('Start with point or func, or use =')
+    return ('equation', parseEquation(s))
 
 #############################################################
 # Tools: reading a tool row (TP3)

@@ -1,7 +1,7 @@
 // Buttons and menus, laid out like the original: Reset, 2D, 3D and the
 // range over the graph; Undo, Redo, Tools, Shapes and Calculator over the
 // rows; the keypad at the bottom.
-import { TOOLS, SHAPES } from './tools.js';
+import { TOOLS, SHAPES, targetOf } from './tools.js';
 import { parseRow } from './parse.js';
 import { copy, share } from './share.js';
 import { fmt } from './calculus.js';
@@ -42,7 +42,7 @@ export function initUI(app) {
   document.addEventListener('click', (e) => { if (!e.target.closest('.menu, [data-menu]')) closeMenus(); });
 
   const head = (title, tip) => `<div class="menu-head"><b>${title}</b><span>${tip}</span><button class="x" data-close aria-label="Close">×</button></div>`;
-  menus.tools.innerHTML = head('Tools', 'Click one for an example, or drag it onto a surface.')
+  menus.tools.innerHTML = head('Tools', 'Click to use on your equation, or drag onto the graph.')
     + `<div class="menu-grid">${TOOLS.map((t) => `<button class="cell" draggable="true" data-tool="${t.id}"><b>${t.name}</b><span>${t.hint}</span><em>${t.how}</em></button>`).join('')}</div>`;
   menus.shapes.innerHTML = head('Shapes', 'Click one to add it.')
     + `<div class="menu-grid">${SHAPES.map((s, i) => `<button class="cell" data-shape="${i}"><b>${s.name}</b><span>${esc(s.text)}</span></button>`).join('')}</div>`;
@@ -58,22 +58,28 @@ export function initUI(app) {
   document.addEventListener('dragend', () => document.body.classList.remove('dragging-tool'));
   menus.tools.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tool]'); if (!b) return;
-    addToolExample(TOOLS.find((t) => t.id === b.dataset.tool)); closeMenus();
+    const tool = TOOLS.find(t => t.id === b.dataset.tool);
+    closeMenus();
+    const selected = lastInput?.closest('.row')?.dataset.id;
+    const visible = state.rows.filter(r => !r.hidden && r.text.trim());
+    const current = visible.find(r => String(r.id) === selected);
+    const matches = visible.filter(r => targetOf(app.infos.get(r.id)) === tool.target);
+    const r = current || (matches.length === 1 ? matches[0] : null);
+    if (r && matches.includes(r)) {
+      app.applyTool(tool, r.id);
+      toast(tool.name + ' · Row ' + (state.rows.indexOf(r) + 1));
+    } else {
+      const form = { surface: 'z = f(x, y)', curve: 'y = f(x)', pcurve: '(x(t), y(t), z(t))' };
+      toast('Select a row with ' + form[tool.target] + ' first.');
+    }
   });
-  function addToolExample(tool) {
-    const ex = tool.example;
-    if (ex.mode && ex.mode !== state.mode) app.setMode(ex.mode);
-    const first = app.insertRows(ex.rows);
-    const target = ex.rows.length > 1 ? state.rows[state.rows.length - 1].id : first;
-    if (ex.probe) app.setProbe(target, ex.probe.x, ex.probe.y ?? 0, ex.probe.show);
-    if (ex.probe?.theta) { state.probe.theta = ex.probe.theta; app.changed(); }
-  }
-  app.addToolExample = addToolExample;
   menus.shapes.addEventListener('click', (e) => {
     const b = e.target.closest('[data-shape]'); if (!b) return;
     const s = SHAPES[+b.dataset.shape];
-    if (/\(2D\)/.test(s.name) && state.mode !== '2D') app.setMode('2D');
-    app.insertRows([{ text: s.text, opts: s.opts }]); closeMenus();
+    const mode = s.name.includes('(2D)') ? '2D' : '3D';
+    if (mode !== state.mode) app.setMode(mode);
+    const id = app.insertRows([{ text: s.text, opts: s.opts }]); closeMenus();
+    requestAnimationFrame(() => app.focusRow(id));
   });
 
   // ---------- rows area: add a row, examples ----------

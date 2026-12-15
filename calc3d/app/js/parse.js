@@ -20,7 +20,7 @@ export class ParseError extends Error {}
 // ---------- text clean-up ----------
 function clean(text) {
   return text
-    .replace(/π/g, 'pi').replace(/[·×]/g, '*').replace(/[−–]/g, '-')
+    .replace(/√/g, 'sqrt').replace(/π/g, 'pi').replace(/[·×]/g, '*').replace(/[−–]/g, '-')
     .replace(/²/g, '^2').replace(/³/g, '^3').replace(/\*\*/g, '^')
     .replace(/\b(sin|cos|tan|sec|csc|cot|ln|log|exp|sqrt)\s+([a-z0-9.]+)\b(?!\s*\()/g, '$1($2)');
 }
@@ -246,7 +246,11 @@ function niceTex(d) {
 }
 
 function derivative(node, v) {
-  try { return M.derivative(node, v); } catch { return null; }
+  try {
+    const d = M.derivative(node, v);
+    toJS(d); // Unsupported symbolic functions can still use numerical slopes.
+    return d;
+  } catch { return null; }
 }
 
 // ---------- classifying a row ----------
@@ -307,7 +311,8 @@ function classify(text, local, ctx) {
     const body = parseExpr(rhs, local);
     params.forEach((p) => local.free.delete(p));
     const out = { kind: 'fdef', name: def[1], params, body, tex: `${def[1]}(${params.join(',')})=${tex(body)}` };
-    if (params.join(',') === 'x,y') Object.assign(out, surfaceInfo(body, 'z', S), { kind: 'fdef', tex: out.tex });
+    if (params.join(',') === 'x' && onlyUses(usedSymbols(body), ['x'])) Object.assign(out, surfaceInfo(body, 'y', S), { kind: 'fdef', tex: out.tex });
+    if (params.join(',') === 'x,y' && onlyUses(usedSymbols(body), ['x', 'y'])) Object.assign(out, surfaceInfo(body, 'z', S), { kind: 'fdef', tex: out.tex });
     return out;
   }
 
@@ -327,6 +332,14 @@ function classify(text, local, ctx) {
     return { kind: 'slider', name: lhs, value, min, max, ranged: !!range, tex: `${lhs}=${value}` };
   }
 
+  if (rhs === 'z' && lhs !== 'z') {
+    const node = parseExpr(lhs, local);
+    if (onlyUses(usedSymbols(node), ['x', 'y'])) {
+      const info = surfaceInfo(node, 'z', S);
+      info.tex += '=z';
+      return info;
+    }
+  }
   if (['z', 'x', 'y'].includes(lhs)) {
     const node = parseExpr(rhs, local);
     const others = { z: ['x', 'y'], x: ['y', 'z'], y: ['x', 'z'] }[lhs];
@@ -340,7 +353,11 @@ function classify(text, local, ctx) {
   const left = parseExpr(lhs, local); const right = parseExpr(rhs, local);
   const node = new M.OperatorNode('-', 'subtract', [paren(left), paren(right)]);
   if (!onlyUses(usedSymbols(node), ['x', 'y', 'z'])) throw new ParseError('Equations can only use x, y and z');
-  return { kind: 'implicit', node, tex: `${tex(left)}=${tex(right)}`, fn: compile(node, S), flat: !usedSymbols(node).has('z') };
+  // A double-valued surface needs a branch before using z = f(x,y) tools.
+  const squaredZ = s => /^z\s*\^\s*2$/.test(s);
+  const branch = squaredZ(lhs) && !usedSymbols(right).has('z') ? rhs
+    : squaredZ(rhs) && !usedSymbols(left).has('z') ? lhs : null;
+  return { kind: 'implicit', branch, node, tex: `${tex(left)}=${tex(right)}`, fn: compile(node, S), flat: !usedSymbols(node).has('z') };
 }
 
 function tuple(text, local, S) {

@@ -149,6 +149,8 @@ def submitRow(app):
         slider = row.slider
         if slider.name == 'x':        # show the whole range
             zoomToFit(app, max(abs(slider.low), abs(slider.high)) / 1.1)
+    elif row.equation is not None and 'z' in row.equation[0] + row.equation[1]:
+        setViewMode(app, '3D')
     elif result != None:
         setViewMode(app, result.mode)     # show the tool's own view
         if result.extent != None:
@@ -253,7 +255,7 @@ def getRowForNewText(app):
 
 def putTextInRow(app, text):
     # Put a shape's equation or a tool's ready-made row into the selected
-    # row (replacing its text) so it can be edited before Enter, then
+    # row (replacing its text) before submitting it, then
     # close the menu
     if app.activeRow == None:
         setActiveRow(app, getRowForNewText(app))
@@ -362,7 +364,7 @@ def onAppStart(app):
     # Rows: a list of Row objects. Start with one blank row.
     app.nextColorIndex = 0
     app.rows = [makeRow(app)]
-    app.activeRow = None     # index of the row with keyboard focus, or None
+    app.activeRow = 0        # ready for typing when the canvas gets focus
     app.cursor = 0           # cursor position inside the active row's text
     app.firstVisibleRow = 0  # the row list is scrolled to start here
     # Undo history: snapshots of app.rows before / after each change
@@ -444,6 +446,8 @@ def pressMenu(app, mouseX, mouseY):
                 app.openMenu = None
             else:
                 putTextInRow(app, items[i][1])
+                app.rows[app.activeRow].visible = True
+                submitRow(app)
             return
 
 def handleRowPanelClick(app, mouseX, mouseY):

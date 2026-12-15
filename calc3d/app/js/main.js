@@ -10,6 +10,7 @@ import { surfaceCard, lineCard } from './card.js';
 import { RowList, PALETTE } from './rows.js';
 import { EXAMPLES } from './examples.js';
 import { share, loadShared } from './share.js';
+import { TOOLS, targetOf } from './tools.js';
 import { initUI } from './ui.js';
 import { initInteract } from './interact.js';
 
@@ -41,6 +42,7 @@ const changed = (parse = false) => { if (parse) needParse = true; needBuild = tr
 
 // ---------- parse + build ----------
 const rank = (r) => (/^\s*[a-zA-Z]\s*\(/.test(r.text) && r.text.includes('=') ? 0 : /^\s*[a-zA-Z]\s*=\s*[^=]*$/.test(r.text) ? 1 : 2);
+let editedRow = null;
 function parseAll() {
   for (const k of Object.keys(S)) delete S[k];
   const sliders = new Set();
@@ -61,6 +63,13 @@ function parseAll() {
     }
     if (info.kind === 'fdef') ctx.userFns.set(info.name, { params: info.params, body: info.body });
     infos.set(r.id, info);
+  }
+  const edited = infos.get(editedRow);
+  editedRow = null;
+  if (state.mode === '2D' && (targetOf(edited) === 'surface' ||
+      (edited?.kind === 'implicit' && !edited.flat) || ['pcurve', 'psurface'].includes(edited?.kind))) {
+    state.mode = '3D';
+    view.setMode('3D');
   }
 }
 
@@ -98,8 +107,24 @@ function buildProbeLayer() {
   const { group, data } = curve ? tangentLine(info, state.probe, view) : buildProbe(info, state.probe, view);
   probeGroup = group; view.content.add(group);
   card.hidden = false;
-  const typing = card.contains(document.activeElement) && document.activeElement.type === 'number';
-  if (!typing) (curve ? lineCard(card, info, data) : surfaceCard(card, info, state.probe, data));
+  // Keep the focused controls in the DOM while updating their results.
+  const editing = card.contains(document.activeElement) && document.activeElement.matches('input');
+  const output = editing ? card.cloneNode(false) : card;
+  const expanded = card.querySelector('.second')?.open;
+  if (curve) lineCard(output, info, data);
+  else surfaceCard(output, info, state.probe, data);
+  if (editing) {
+    const direction = card.querySelector('.dir');
+    if (direction?.contains(document.activeElement)) {
+      const formula = output.querySelector('.dir')?.previousElementSibling;
+      if (formula) direction.previousElementSibling.replaceWith(formula);
+    } else {
+      while (card.lastElementChild !== card.firstElementChild) card.lastElementChild.remove();
+      card.append(...Array.from(output.children).slice(1));
+    }
+  }
+  const details = card.querySelector('.second');
+  if (details && expanded) details.open = true;
   card.style.setProperty('--c', row(state.probe.rowId).color);
   // keep the cube clear of the open card on wide screens
   view.setShift(!card.classList.contains('min') && window.innerWidth >= 760 ? Math.round(card.offsetWidth * 0.4) : 0);
@@ -192,7 +217,7 @@ const list = new RowList($('#rows'), {
   state, schedule,
   showToggle(k) { if (state.probe) { state.probe.show[k] = !state.probe.show[k]; changed(); commit(); } },
   setTheta(v) { if (state.probe) { state.probe.theta = (v * Math.PI) / 180; refreshProbeOnly(); commitSoon(); } },
-  setText(id, text) { row(id).text = text; changed(true); commitSoon(); },
+  setText(id, text) { editedRow = id; row(id).text = text; changed(true); commitSoon(); },
   toggle(id) { const r = row(id); r.hidden = !r.hidden; changed(); commit(); },
   remove: removeRow,
   rowKey(id, e, input) {
@@ -214,9 +239,25 @@ const list = new RowList($('#rows'), {
   },
   action(id, act) {
     const r = row(id); const o = r.opts;
+    if (act === 'upper' || act === 'lower') {
+      const branch = infos.get(id)?.branch;
+      if (!branch) return;
+      commit();
+      r.text = 'z = ' + (act === 'lower' ? '-' : '') + 'sqrt(' + branch + ')';
+      prepareTool(id, 'surface');
+      changed(true); commit();
+      return;
+    }
+    const tool = TOOLS.find(t => t.id === act);
+    if (tool) return app.applyTool(tool, id);
+    const target = targetOf(infos.get(id));
+    if (target && act !== 'play') prepareTool(id, target);
     if (act === 'probe') {
-      if (state.probe?.rowId === id) state.probe = null;
-      else state.probe = { rowId: id, x: 1, y: 1, theta: 0, show: { ...DEFAULT_SHOW } };
+      if (state.probe?.rowId === id && !$('#probeCard').classList.contains('min')) state.probe = null;
+      else {
+        $('#probeCard').classList.remove('min');
+        state.probe = { rowId: id, ...toolPoint(id), theta: 0, show: { ...DEFAULT_SHOW } };
+      }
     } else if (act === 'integral') {
       o.integral = o.integral ? null : { a: '0', b: '2', c: '0', d: '2', n: 6, rule: 'mid' };
       o.opacity = o.integral ? 0.35 : undefined;
@@ -280,7 +321,35 @@ function setMode(m, reset = true) {
   changed();
 }
 
+function prepareTool(id, target) {
+  row(id).hidden = false;
+  const mode = target === 'curve' ? '2D' : '3D';
+  if (mode !== state.mode) setMode(mode);
+}
+
+function toolPoint(id) {
+  const info = infos.get(id);
+  const prev = state.probe;
+  const candidates = [[1, 1], [0.5, 0.5], [0, 0]];
+  if (prev?.rowId === id) candidates.unshift([prev.x, prev.y]);
+  for (const [x, y] of candidates) {
+    if (Math.abs(info.fn(x, y)) <= view.zMax) return { x, y };
+  }
+  const grid = metas.get(id)?.grid;
+  if (grid) {
+    const { pos, valid } = grid;
+    const k = valid.findIndex((v, i) => v && Math.abs(pos[3*i+2]) <= view.zMax);
+    if (k >= 0) return { x: pos[3*k], y: pos[3*k+1] };
+  }
+  return { x: 1, y: 1 };
+}
+
 const app = {
+  applyTool(tool, id, point) {
+    prepareTool(id, tool.target);
+    if (tool.example.probe) $('#probeCard').classList.remove('min');
+    tool.apply(app, id, point || (tool.target === 'pcurve' ? {} : toolPoint(id)));
+  },
   state, view, S, embed, EXAMPLES, row, makeRow,
   get infos() { return infos; }, get metas() { return metas; }, get groups() { return groups; },
   get probeGroup() { return probeGroup; },

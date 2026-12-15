@@ -12,8 +12,16 @@ export function derivs(info) {
     const s = sym ? sym(x, y) : NaN;
     return ok(s) ? s : num(x, y);
   };
-  const fx = pick(info.fx, (x, y) => (f(x + h(x), y) - f(x - h(x), y)) / (2 * h(x)));
-  const fy = pick(info.fy, (x, y) => (f(x, y + h(y)) - f(x, y - h(y))) / (2 * h(y)));
+  // A central difference alone gives a false zero slope at a cone's tip.
+  function slope(at, v) {
+    const step = h(v);
+    const a = at(v - step), b = at(v), c = at(v + step);
+    const jump = Math.abs(c - 2*b + a);
+    if (jump > 1e-5 * step && Math.abs(at(v + step/2) - 2*b + at(v - step/2)) > 0.4 * jump) return NaN;
+    return (c - a) / (2 * step);
+  }
+  const fx = pick(info.fx, (x, y) => slope(t => f(t, y), x));
+  const fy = pick(info.fy, (x, y) => slope(t => f(x, t), y));
   const fxx = pick(info.fxx, (x, y) => (fx(x + h(x), y) - fx(x - h(x), y)) / (2 * h(x)));
   const fxy = pick(info.fxy, (x, y) => (fx(x, y + h(y)) - fx(x, y - h(y))) / (2 * h(y)));
   const fyy = pick(info.fyy, (x, y) => (fy(x, y + h(y)) - fy(x, y - h(y))) / (2 * h(y)));
