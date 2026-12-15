@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Graphing Calculator · Sparsh Adhikari</title>
+  <meta name="description" content="A graphing calculator that's useful for 3D calculus: surfaces, tangent planes, partial derivatives, gradients, level curves, critical points and integrals.">
+  <script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="../../assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+  <link href="vendor/katex/katex.min.css" rel="stylesheet">
+  <link href="css/app.css" rel="stylesheet">
+  <script src="vendor/math.min.js" defer></script>
+  <script src="vendor/katex/katex.min.js" defer></script>
+  <script type="module">
+    // modules run after deferred scripts, so math and katex are ready
+    import './js/main.js';
+  </script>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="../" title="About this project">3D Graphing <b>Calculator</b></a>
+    <nav class="versions" role="tablist" aria-label="Version">
+      <button class="on" data-version="improved" role="tab" aria-selected="true">Improved version</button>
+      <button data-version="original" role="tab" aria-selected="false">CMU Graphics version</button>
+    </nav>
+    <div class="bar-actions">
+      <button id="helpBtn" class="btn"><i class="bi bi-question-circle"></i><span> Help</span></button>
+      <button id="shareBtn" class="btn" title="Copy a link to this graph"><i class="bi bi-link-45deg"></i><span> Share</span></button>
+      <button id="pngBtn" class="btn" title="Save a picture"><i class="bi bi-image"></i><span> PNG</span></button>
+      <button id="themeBtn" class="btn icon" title="Light or dark" aria-label="Light or dark"><i class="bi bi-circle-half"></i></button>
+    </div>
+  </header>
+
+  <main class="layout" id="improvedPane">
+    <section class="stage">
+      <div id="view"></div>
+      <div class="graph-bar">
+        <div class="group">
+          <button id="resetBtn" class="gbtn" title="Reset the view">Reset</button>
+          <div class="seg" role="group" aria-label="2D or 3D">
+            <button class="gbtn" data-mode="2D">2D</button><button class="gbtn" data-mode="3D">3D</button>
+          </div>
+        </div>
+        <div class="group">
+          <span id="rangeLabel" class="range-label">Range: −7 to 7</span>
+          <button id="zoomIn" class="gbtn sq" title="Smaller range (zoom in)" aria-label="Zoom in">+</button>
+          <button id="zoomOut" class="gbtn sq" title="Larger range (zoom out)" aria-label="Zoom out">−</button>
+          <button id="fitZ" class="gbtn sq" title="Fit the z axis to tall surfaces" aria-label="Fit z"><i class="bi bi-arrows-vertical"></i></button>
+          <button id="spinBtn" class="gbtn sq" title="Spin" aria-label="Spin"><i class="bi bi-arrow-repeat"></i></button>
+          <button id="fullBtn" class="gbtn sq" title="Full screen" aria-label="Full screen"><i class="bi bi-arrows-fullscreen"></i></button>
+        </div>
+      </div>
+      <div id="probeCard" class="card" hidden aria-live="polite"></div>
+      <div class="drop-hint"><i class="bi bi-bullseye"></i> Drop the tool on a surface or curve</div>
+      <div id="toast" role="status"></div>
+    </section>
+
+    <aside class="panel" aria-label="Expressions">
+      <div class="panel-bar">
+        <button id="undoBtn" class="pbtn" title="Undo (Ctrl/Cmd+Z)"><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
+        <button id="redoBtn" class="pbtn" title="Redo (Ctrl/Cmd+Shift+Z)"><i class="bi bi-arrow-clockwise"></i> Redo</button>
+        <button class="pbtn" data-menu="tools"><i class="bi bi-tools"></i> Tools</button>
+        <button class="pbtn" data-menu="shapes"><i class="bi bi-boxes"></i> Shapes</button>
+        <button id="calcBtn" class="pbtn"><i class="bi bi-calculator"></i> Calculator</button>
+      </div>
+      <div id="toolsMenu" class="menu" hidden></div>
+      <div id="shapesMenu" class="menu" hidden></div>
+
+      <div class="panel-body">
+        <div id="graphPane">
+          <div id="rows"></div>
+          <button id="addRow" class="add"><i class="bi bi-plus-lg"></i> Add expression</button>
+          <div class="examples">
+            <p>Examples</p>
+            <div id="examples"></div>
+          </div>
+        </div>
+        <div id="calcPane" hidden>
+          <div id="calcHistory" class="calc-history"><p class="muted">Type a calculation, like <code>sqrt(2)*pi</code>, and press Enter.</p></div>
+          <input id="calcInput" class="calc-input" spellcheck="false" autocomplete="off" placeholder="Type a calculation" aria-label="Calculation">
+        </div>
+      </div>
+
+      <div id="keypad" class="keypad">
+        <button id="keypadToggle" class="kp-toggle"><i class="bi bi-grid-3x3-gap"></i> Keypad <i class="bi bi-chevron-down chev"></i></button>
+        <div id="otherFns" class="keys other" hidden></div>
+        <div id="keys" class="keys"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- the original, on the same page -->
+  <main class="original-pane" id="originalPane" hidden>
+    <div class="cmu-window">
+      <div class="cmu-titlebar"><span></span><span></span><span></span><b>main.py · 3D Graphing Calculator (15-112 term project, Python + CMU Graphics)</b></div>
+      <div class="cmu-stage" id="cmuStage">
+        <img class="poster" src="../img/v1-critical.jpg" alt="The original calculator showing a surface with labelled critical points" width="1200" height="700">
+        <div class="run-cover">
+          <button id="runBtn" class="run"><i class="bi bi-play-fill"></i> Run the original</button>
+          <small>Runs the Python in your browser (about 10 MB the first time).</small>
+        </div>
+        <canvas id="cmuCanvas" tabindex="0" aria-label="The original 3D graphing calculator" hidden></canvas>
+        <p id="cmuStatus" class="cmu-status" role="status"></p>
+      </div>
+    </div>
+    <p class="cmu-tip">Click a row on the right, type something like <code>z = x^2 + y^2</code>, press Enter, and drag the graph to turn it.</p>
+  </main>
+
+  <div id="help" class="modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <button class="x" data-close aria-label="Close">×</button>
+      <h2 id="helpTitle">How to use it</h2>
+      <ol class="steps">
+        <li><b>Type an expression</b> in a row, or pick one from <b>Examples</b> or <b>Shapes</b>. It draws as you type.</li>
+        <li><b>Click a surface</b> to drop a point P. Its card shows f, ∂f/∂x, ∂f/∂y, the gradient and the tangent plane. Drag P to move it; minimise the card with –.</li>
+        <li><b>Use a tool:</b> the buttons under each expression, or drag a tool from <b>Tools</b> onto a surface or curve.</li>
+      </ol>
+      <h2>What you can type</h2>
+      <table>
+        <tr><td><code>z = x^2 - y^2</code> or just <code>x^2 - y^2</code></td><td>surface z = f(x, y)</td></tr>
+        <tr><td><code>y = x^2</code></td><td>curve (2D view), standing sheet (3D view)</td></tr>
+        <tr><td><code>x^2 + y^2 + z^2 = 9</code></td><td>sphere, or any equation in x, y, z</td></tr>
+        <tr><td><code>(cos t, sin t, t/4)</code></td><td>space curve in t</td></tr>
+        <tr><td><code>(u cos v, u sin v, u)</code></td><td>parametric surface in u, v</td></tr>
+        <tr><td><code>(1, 2, 3)</code></td><td>point</td></tr>
+        <tr><td><code>a = 2 from 0 to 5</code></td><td>slider; use <code>a</code> anywhere</td></tr>
+      </table>
+      <p><code>2xy</code>, <code>sinx</code> and <code>x(y+1)</code> work without <code>*</code>. The keypad types into the row you last clicked.</p>
+      <h2>Moving around</h2>
+      <p><b>Drag</b> to turn the graph. <b>Scroll</b> to change the units on the axes (for example −7 to 7 becomes −10 to 10). <b>Pinch</b> to zoom the picture in or out. <b>Reset</b> puts everything back.</p>
+    </div>
+  </div>
+  <noscript><p class="noscript">This calculator needs JavaScript and WebGL.</p></noscript>
+</body>
+</html>

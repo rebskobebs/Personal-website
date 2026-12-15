@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Graphing Calculator | Sparsh Adhikari</title>
+  <script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
+  <meta name="description" content="A 3D graphing calculator that is useful for 3D calculus. First built from scratch in Python with CMU Graphics for 15-112, then rebuilt for the web.">
+  <meta property="og:title" content="3D Graphing Calculator">
+  <meta property="og:description" content="A 3D graphing calculator for 3D calculus: tangent planes, partial derivatives, gradients, level curves, critical points and integrals.">
+  <meta property="og:image" content="https://sparshadhikari.com.np/calc3d/img/v2-tangent.jpg">
+  <meta property="og:url" content="https://sparshadhikari.com.np/calc3d/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="../assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+  <link href="../assets/css/site.css" rel="stylesheet">
+  <link href="css/page.css" rel="stylesheet">
+</head>
+<body>
+  <header id="site-nav">
+    <a href="../" class="nav-logo">SA</a>
+    <ul class="nav-links">
+      <li><a href="#original">Original</a></li>
+      <li><a href="#improved">Improved</a></li>
+    </ul>
+    <div class="nav-right">
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode"><i class="bi bi-moon"></i></button>
+    </div>
+  </header>
+
+  <main class="c3">
+    <section class="intro-head">
+      <h1>3D Graphing Calculator</h1>
+      <p class="lead">A graphing calculator that's useful for 3D calculus.</p>
+      <p>I built it in Python with CMU Graphics for my 15-112 term project. Here's what it looks like:</p>
+    </section>
+
+    <section id="original" class="block runner-block">
+      <div class="cmu-window">
+        <div class="cmu-titlebar"><span></span><span></span><span></span><b>main.py</b></div>
+        <div class="cmu-stage" id="cmuStage">
+          <img class="poster" src="img/v1-critical.jpg" alt="The original calculator showing a surface with labelled critical points" width="1200" height="700">
+          <div class="run-cover">
+            <button id="runBtn" class="btn btn-amber"><i class="bi bi-play-fill"></i> Run it</button>
+            <small>Runs the Python in your browser (about 10 MB the first time).</small>
+          </div>
+          <canvas id="cmuCanvas" tabindex="0" aria-label="The original 3D graphing calculator" hidden></canvas>
+          <p id="cmuStatus" class="cmu-status" role="status"></p>
+        </div>
+      </div>
+      <p class="fine">Click a row, type something like <code>z = x^2 + y^2</code>, press Enter, and drag the graph to turn it.</p>
+    </section>
+
+    <section id="improved" class="block">
+      <p>Then I improved it. It runs in the browser, works on phones, and has more calculus tools. Here's the better version, which you can use:</p>
+      <div class="demo-frame"><iframe src="app/?embed" title="3D Graphing Calculator, improved version" loading="lazy"></iframe></div>
+      <p class="fine"><a href="app/">Open it full page <i class="bi bi-arrow-up-right"></i></a></p>
+    </section>
+  </main>
+
+  <footer class="c3-foot">
+    <a href="../"><i class="bi bi-arrow-left"></i> Back to sparshadhikari.com.np</a>
+  </footer>
+
+  <script src="../assets/js/theme.js"></script>
+  <script type="module">
+    import { runOriginal } from './original/runner.js';
+    const btn = document.getElementById('runBtn');
+    btn.addEventListener('click', async () => {
+      const stage = document.getElementById('cmuStage');
+      const canvas = document.getElementById('cmuCanvas');
+      const status = document.getElementById('cmuStatus');
+      btn.disabled = true;
+      stage.classList.add('loading');
+      try {
+        await runOriginal({ canvas, status, base: 'original/' });
+        stage.classList.remove('loading'); stage.classList.add('running');
+        canvas.hidden = false; canvas.focus();
+      } catch (err) {
+        console.error(err);
+        stage.classList.remove('loading');
+        status.textContent = 'Sorry, it couldn’t start here: ' + err.message;
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
