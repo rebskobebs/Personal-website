@@ -44,7 +44,7 @@ export function surfaceCard(el, info, probe, p) {
 export function lineCard(el, info, data) {
   const min = el.classList.contains('min');
   const inputs = `<label>x <input type="number" step="0.1" data-k="x" value="${+data.a.toFixed(4)}"></label>`;
-  if (![data.y, data.m].every(ok)) { el.innerHTML = `${head('Tangent line', inputs, min)}<p class="muted">f isn't defined here. Drag P somewhere else.</p>`; return; }
+  if (![data.y, data.m].every(ok)) { el.innerHTML = `${head('Tangent line', inputs, min)}<p class="muted">No finite tangent slope here. Change x to move the point.</p>`; return; }
   el.innerHTML = `${head('Tangent line', inputs, min)}
     <div class="m">${K(`f(${n(data.a)}) = ${n(data.y)}`)}</div>
     <div class="m"><span class="sw" style="background:#7080a0"></span>${K(`f'(x) = ${info.d1Tex ? `${info.d1Tex},\\quad f'(${n(data.a)}) = ` : ''}${n(data.m)}`)}</div>

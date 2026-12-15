@@ -180,6 +180,9 @@ export function initUI(app) {
   let original = null;
   function showVersion(v) {
     const orig = v === 'original';
+    $('#helpBtn').hidden = orig;
+    $('#shareBtn').hidden = orig;
+    $('#pngBtn').disabled = orig && $('#cmuCanvas').hidden;
     $('#improvedPane').hidden = orig; $('#originalPane').hidden = !orig;
     document.querySelectorAll('[data-version]').forEach((b) => { const on = b.dataset.version === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     if (!orig) { view.resize(); app.schedule(); }
@@ -193,7 +196,9 @@ export function initUI(app) {
       original ??= await import('../../original/runner.js');
       await original.runOriginal({ canvas: $('#cmuCanvas'), status: $('#cmuStatus'), base: '../original/' });
       stage.classList.remove('loading'); stage.classList.add('running');
-      $('#cmuCanvas').hidden = false; $('#cmuCanvas').focus();
+      $('#cmuCanvas').hidden = false;
+      $('#pngBtn').disabled = false;
+      if (!$('#originalPane').hidden) $('#cmuCanvas').focus();
     } catch (err) {
       console.error(err); stage.classList.remove('loading');
       $('#cmuStatus').textContent = `Sorry, it couldn’t start here: ${err.message}`; btn.disabled = false;
@@ -210,7 +215,12 @@ export function initUI(app) {
 
   // ---------- header ----------
   $('#shareBtn').onclick = async () => { const url = share(app.serial()); toast((await copy(url)) ? 'Link copied' : 'The link is in the address bar'); };
-  $('#pngBtn').onclick = () => { const a = document.createElement('a'); a.href = view.png(); a.download = '3d-graph.png'; a.click(); };
+  $('#pngBtn').onclick = () => {
+    const a = document.createElement('a');
+    a.href = $('#originalPane').hidden ? view.png() : $('#cmuCanvas').toDataURL('image/png');
+    a.download = '3d-graph.png';
+    a.click();
+  };
   $('#themeBtn').onclick = () => {
     const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
     if (dark) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme');
@@ -226,6 +236,7 @@ export function initUI(app) {
       $('#undoBtn').disabled = !app.canUndo(); $('#redoBtn').disabled = !app.canRedo();
       document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
       $('#rangeLabel').textContent = `Range: −${fmt(state.L, 3)} to ${fmt(state.L, 3)}`;
+      $('#spinBtn').classList.toggle('on', view.controls.autoRotate);
       $('#fitZ').hidden = state.mode === '2D'; $('#spinBtn').hidden = state.mode === '2D';
     },
   };

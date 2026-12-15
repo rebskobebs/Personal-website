@@ -122,6 +122,18 @@ function parseExpr(text, ctx) {
   return normalize(tree, ctx);
 }
 
+// Bounds share the equation grammar, with only sliders and optionally x.
+export function boundFunction(text, S, allowX = false) {
+  const ctx = { sliders: new Set(Object.keys(S)), userFns: new Map(), free: new Set() };
+  try {
+    const node = parseExpr(clean(String(text)), ctx);
+    if (!ctx.free.size && onlyUses(usedSymbols(node), allowX ? ['x'] : [])) return compile(node, S);
+  } catch (err) {
+    if (!(err instanceof ParseError)) throw err;
+  }
+  return () => NaN;
+}
+
 function friendly(msg) {
   if (/Parenthesis \) expected/.test(msg)) return 'A ")" is missing';
   if (/Unexpected end/.test(msg)) return 'The expression ends too early';

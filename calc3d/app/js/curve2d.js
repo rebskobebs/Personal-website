@@ -2,6 +2,7 @@
 // (z = 0), with the 2D tools from the original: tangent line, area and
 // Riemann rectangles.
 import * as THREE from '../vendor/three.bundle.min.js';
+import { slope } from './calculus.js';
 import * as G from './geometry.js';
 
 const ok = Number.isFinite;
@@ -85,16 +86,17 @@ export function integrate1(f, a, b, panels = 200) {
 
 export function areaLayer(info, opt, view, color, num, S) {
   const f = (x) => info.fn(x, 0, 0);
-  const a = num(opt.a, S, 0); const b = num(opt.b, S, 1);
+  const a = num(opt.a, S); const b = num(opt.b, S);
   const n = Math.max(1, Math.min(100, Math.round(opt.n || 8)));
   const g = new THREE.Group();
+  if (!ok(a) || !ok(b)) return { group: g, meta: { error: 'Enter numeric bounds.' } };
   if (!(b > a)) return { group: g, meta: { error: 'The range needs a < b' } };
   // shaded area
   const pos = []; const m = 200;
   for (let k = 0; k < m; k++) {
     const x0 = a + ((b - a) * k) / m; const x1 = a + ((b - a) * (k + 1)) / m;
     const y0 = f(x0); const y1 = f(x1);
-    if (!ok(y0) || !ok(y1)) continue;
+    if (!ok(y0) || !ok(y1)) return { group: g, meta: { error: 'The function is undefined on this interval.' } };
     pos.push(x0, 0, 0, x1, 0, 0, x1, y1, 0, x0, 0, 0, x1, y1, 0, x0, y0, 0);
   }
   const geo = new THREE.BufferGeometry();
@@ -104,20 +106,22 @@ export function areaLayer(info, opt, view, color, num, S) {
   const w = (b - a) / n; const rule = opt.rule || 'mid'; let sum = 0; const edges = [];
   for (let i = 0; i < n; i++) {
     const x0 = a + i * w; const xs = x0 + w * (rule === 'left' ? 0 : rule === 'right' ? 1 : 0.5);
-    const h = f(xs); if (!ok(h)) continue;
+    const h = f(xs);
+    if (!ok(h)) return { group: g, meta: { error: 'The function is undefined on this interval.' } };
     sum += h * w;
     edges.push(x0, 0, 0.001, x0, h, 0.001, x0, h, 0.001, x0 + w, h, 0.001, x0 + w, h, 0.001, x0 + w, 0, 0.001);
   }
   g.add(G.lines(edges, color, 0.95));
-  return { group: g, meta: { area: { sum, value: integrate1(f, a, b), n, a, b, rule } } };
+  const value = integrate1(f, a, b);
+  if (!ok(value)) return { group: g, meta: { error: 'The function is undefined on this interval.' } };
+  return { group: g, meta: { area: { sum, value, n, a, b, rule } } };
 }
 
 // Tangent line at x = a on y = f(x).
 export function tangentLine(info, probe, view) {
   const g = new THREE.Group();
   const f = (x) => info.fn(x, 0, 0); const a = probe.x; const y = f(a);
-  let m = info.f1p ? info.f1p(a, 0, 0) : NaN;
-  if (!ok(m)) { const h = 1e-5 * (1 + Math.abs(a)); m = (f(a + h) - f(a - h)) / (2 * h); }
+  const m = slope(f, a, info.f1p?.(a, 0, 0));
   const data = { a, y, m };
   if (!ok(y) || !ok(m)) return { group: g, data };
   const L = view.L; const s = L * 0.7 / Math.sqrt(1 + m * m);

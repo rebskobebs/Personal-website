@@ -291,6 +291,47 @@ def formatSliderValue(value):
 # Reading a row
 #############################################################
 
+def toolCommand(app, item):
+    # Use a selected equation, including one just submitted with Enter.
+    name, example = item
+    i = app.activeRow
+    if i is None:
+        return example, None
+    if not app.rows[i].text.strip() and i > 0:
+        i -= 1
+    text = app.rows[i].text.strip()
+    if not text or getFirstWord(text) in TOOL_WORDS:
+        return example, None
+    text = text.replace('f(x,y)', 'z').replace('f(x, y)', 'z').replace('f(x)', 'y')
+    try:
+        kind, value = parseInput(applySliders(app, text))
+        if kind == 'tool':
+            kinds = {'Polar curve': PolarCurve, 'Polar surface': PolarSurface,
+                     'Parametric curve': ParametricCurve, 'Parametric surface': ParametricSurface}
+            if name in kinds and isinstance(value, kinds[name]):
+                return text, i
+        if kind != 'equation':
+            return example, None
+        if '=' not in text:
+            text = 'z=' + text.removeprefix('func').strip()
+        if getSurfaceSide(value) is not None:
+            commands = {'Tangent plane': f'tangent {text} at (1,1)',
+                        'Volume': f'integral {text} over x 0 to 2, y 0 to 1',
+                        'Level curves': f'level {text}',
+                        'Critical points': f'critical {text}'}
+        else:
+            parseFunctionOfX(applySliders(app, text))
+            commands = {'Tangent line': f'tangent {text} at 1',
+                        'Area': f'integral {text} from 0 to 2',
+                        'Riemann sum': f'riemann {text} from 0 to 2 with 8',
+                        'Revolve': f'revolve {text} from 0 to 2 around x'}
+        if name in commands:
+            return commands[name], i
+    except InputError:
+        pass
+    return example, None
+
+
 def parseInput(text):
     # Decides what a row holds, following the TP0 rules. Returns
     # ('blank', None), ('point', (x, y, z)),
@@ -298,8 +339,7 @@ def parseInput(text):
     # ('slider', Slider object).
     s = (text.strip().replace('²', '^2').replace('³', '^3')
          .replace('**', '^').replace('√', 'sqrt').replace('−', '-').replace('×', '*'))
-    if s.startswith('f(x,y)') or s.startswith('f(x, y)'):
-        s = 'z' + s[s.index(')') + 1:]
+    s = s.replace('f(x,y)', 'z').replace('f(x, y)', 'z').replace('f(x)', 'y')
     if s == '':
         return ('blank', None)
     elif getFirstWord(s) in TOOL_WORDS:

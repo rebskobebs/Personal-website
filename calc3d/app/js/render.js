@@ -1,25 +1,13 @@
 // Turning one parsed row (plus its options) into objects in the 3D view.
 import * as THREE from '../vendor/three.bundle.min.js';
 import * as G from './geometry.js';
-import { derivs, criticalPoints, doubleIntegral, riemann, niceStep, fmt } from './calculus.js';
+import { slope, derivs, criticalPoints, doubleIntegral, riemann, niceStep, fmt } from './calculus.js';
 import { curveLine, implicitLine, areaLayer } from './curve2d.js';
 
-const M = globalThis.math;
-const ok = Number.isFinite;
+import { boundFunction } from './parse.js';
 
-// Evaluate a small typed number or expression like "2pi" or "x^2" (in x).
-export function numberFn(text, S, fallback) {
-  try {
-    const code = M.compile(String(text).replace(/π/g, 'pi'));
-    return (x) => { const v = code.evaluate({ ...S, x }); return typeof v === 'number' ? v : NaN; };
-  } catch {
-    return () => fallback;
-  }
-}
-export const num = (text, S, fallback) => {
-  const v = numberFn(text, S, fallback)(0);
-  return ok(v) ? v : fallback;
-};
+const ok = Number.isFinite;
+const num = (text, S) => boundFunction(text, S)();
 
 export function levelColor(t) {
   return new THREE.Color().setHSL(0.66 * (1 - t), 0.75, 0.5);
@@ -74,8 +62,10 @@ export function buildRow(info, row, view, S) {
     group.add(G.implicitMesh((x, y, z) => F(x, y, z), [-L, L, -L, L, -zMax, zMax], row.opts.res ? Math.round(row.opts.res / 3) : 46, color, zMax));
   } else if (info.kind === 'psurface') {
     const [fx, fy, fz] = info.fns; const o = row.opts;
-    const u0 = num(o.umin ?? '0', S, 0); const u1 = num(o.umax ?? '2pi', S, 2 * Math.PI);
-    const v0 = num(o.vmin ?? '0', S, 0); const v1 = num(o.vmax ?? '2pi', S, 2 * Math.PI);
+    const u0 = num(o.umin ?? '0', S); const u1 = num(o.umax ?? '2pi', S);
+    const v0 = num(o.vmin ?? '0', S); const v1 = num(o.vmax ?? '2pi', S);
+    if (![u0,u1,v0,v1].every(ok) || u0 >= u1 || v0 >= v1)
+      return { group, meta: { error: 'Enter increasing numeric ranges for u and v.' } };
     const N = 110;
     const grid = G.sampleGrid(N, N, (i, j) => {
       const u = u0 + ((u1 - u0) * i) / N; const v = v0 + ((v1 - v0) * j) / N;
@@ -84,7 +74,9 @@ export function buildRow(info, row, view, S) {
     group.add(G.gridMesh(grid, color, { zSpan: zMax, wire: true, opacity: row.opts.opacity ?? 1 }));
   } else if (info.kind === 'pcurve') {
     const o = row.opts;
-    const t0 = num(o.tmin ?? '0', S, 0); const t1 = num(o.tmax ?? '2pi', S, 2 * Math.PI);
+    const t0 = num(o.tmin ?? '0', S); const t1 = num(o.tmax ?? '2pi', S);
+    if (!ok(t0) || !ok(t1) || t0 >= t1)
+      return { group, meta: { error: 'Enter an increasing numeric range for t.' } };
     const at = (t) => info.fns.map((g) => g(0, 0, 0, t));
     const pts = [];
     const n = 700; let prev = null;
@@ -95,7 +87,7 @@ export function buildRow(info, row, view, S) {
       pts.push(good && !jump ? p : null); prev = good ? p : null;
     }
     group.add(G.tube(pts, color, L * 0.011));
-    if (o.tpoint !== undefined && o.tpoint !== null) curvePoint(group, info, at, num(o.tpoint, S, t0), view, color, meta);
+    if (o.tpoint !== undefined && o.tpoint !== null) curvePoint(group, info, at, num(o.tpoint, S), view, color, meta);
   } else if (info.kind === 'point') {
     const p = info.fns.map((g) => g());
     if (p.every(ok)) {
@@ -144,12 +136,20 @@ function critLayer(points, view) {
 }
 
 function integralLayer(group, f, opt, S, view, color) {
-  const a = num(opt.a, S, 0); const b = num(opt.b, S, 1);
-  const c = numberFn(opt.c, S, 0); const d = numberFn(opt.d, S, 1);
+  const a = num(opt.a, S); const b = num(opt.b, S);
+  const c = boundFunction(opt.c, S, true); const d = boundFunction(opt.d, S, true);
   const n = Math.max(1, Math.min(60, Math.round(opt.n || 8)));
+  if (!ok(a) || !ok(b)) return { error: 'Enter numeric bounds for x.' };
+  for (let i = 0; i <= 80; i++) {
+    const x = a + (b - a) * i / 80;
+    const lo = c(x), hi = d(x);
+    if (!ok(lo) || !ok(hi)) return { error: 'Use numbers, sliders or functions of x for the y bounds.' };
+    if (hi < lo) return { error: 'The upper y bound must be at least the lower bound.' };
+  }
   if (!(b > a)) return { error: 'The x range needs a < b' };
   const r = riemann(f, a, b, c, d, n, opt.rule || 'mid');
   const exact = doubleIntegral(f, a, b, c, d);
+  if (!ok(exact.value) || r.boxes.length !== n*n) return { error: 'The function is undefined in this region.' };
   if (r.boxes.length) group.add(G.boxes(r.boxes, 0xe89a2c, 0xd1453b)); // orange stands out from the surface
   // region outline on the xy-plane (z = 0), where the boxes stand
   const fl = 0.002; const pts = []; const m = 80;
@@ -161,14 +161,14 @@ function integralLayer(group, f, opt, S, view, color) {
 }
 
 function curvePoint(group, info, at, t, view, color, meta) {
-  const p = at(t); if (!p.every(ok)) return;
+  if (!ok(t)) { meta.error = 'Enter a numeric value for t.'; return; }
+  const p = at(t);
+  if (!p.every(ok)) { meta.error = 'The curve is undefined here.'; return; }
   const L = view.L;
   group.add(G.sphere(p, 0x111111, L * 0.022));
   let v = info.vel ? info.vel.map((g) => g(0, 0, 0, t)) : null;
-  if (!v || !v.every(ok)) {
-    const h = 1e-4; const q = at(t + h); const r = at(t - h);
-    v = q.map((c, k) => (c - r[k]) / (2 * h));
-  }
+  v = p.map((_, k) => slope(s => at(s)[k], t, v?.[k]));
+  if (!v.every(ok)) { meta.error = 'Velocity is undefined here.'; return; }
   const speed = Math.hypot(...v);
   const scale = speed > L * 0.8 ? (L * 0.8) / speed : 1;
   group.add(G.arrow(p, v.map((c) => c * scale), 0x8e44ad, L * 0.008));

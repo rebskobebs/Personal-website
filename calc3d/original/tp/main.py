@@ -445,7 +445,15 @@ def pressMenu(app, mouseX, mouseY):
                 insertText(app, items[i])    # like a keypad key
                 app.openMenu = None
             else:
-                putTextInRow(app, items[i][1])
+                text = items[i][1]
+                if app.openMenu == 'Tools':
+                    text, source = toolCommand(app, items[i])
+                    # Keep the equation available for another tool or edit.
+                    if source is not None and text == app.rows[source].text:
+                        setActiveRow(app, source)
+                    else:
+                        setActiveRow(app, getRowForNewText(app))
+                putTextInRow(app, text)
                 app.rows[app.activeRow].visible = True
                 submitRow(app)
             return

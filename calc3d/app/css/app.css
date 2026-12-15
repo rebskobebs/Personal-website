@@ -241,11 +241,15 @@ body.embed .layout { height: 100%; }
   .bar { gap: 8px; padding: 0 8px; }
   .graph-bar { top: 8px; left: 8px; right: 8px; }
   .gbtn { height: 30px; padding: 0 11px; } .gbtn.sq { width: 30px; }
-  #fitZ, #spinBtn { display: none; }
+  .graph-bar .group { gap: 3px; }
+  .graph-bar .gbtn:not(.sq) { padding: 0 7px; }
   .panel-bar { padding: 8px 6px; gap: 4px; }
   .pbtn { padding: 0 7px; font-size: 12px; }
   .keys .key { height: 28px; }
-  .brand, #pngBtn { display: none; }
+  .brand, .versions span { display: none; }
+  .bar-actions .btn { padding: 7px; }
+  .versions button { padding: 6px 7px; }
+  .bar { justify-content: space-between; }
   .versions { margin: 0; }
   .layout { flex-direction: column; }
   .stage { flex: 1 1 58%; }

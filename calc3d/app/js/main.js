@@ -292,7 +292,7 @@ function serial() {
 let saveTimer;
 function saveSoon() {
   if (embed) return;
-  clearTimeout(saveTimer); saveTimer = setTimeout(() => share(serial(), true), 400);
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => { if ($('#originalPane').hidden) share(serial(), true); }, 400);
 }
 function restore(d, resetCam = true) {
   state.rows = d.r.map(([text, opts, color, hidden]) => ({ ...makeRow(text, structuredClone(opts || {}), color), hidden: !!hidden }));
@@ -360,7 +360,7 @@ const app = {
   setMode(m) { setMode(m); commit(); },
   setRange(L) { state.L = L; view.setRange(L, state.zScale); changed(); commit(); },
   setZScale(z) { state.zScale = z; view.setRange(state.L, z); changed(); commit(); },
-  resetView() { state.zScale = 1; state.L = 7; view.setRange(7, 1); view.resetCamera(); changed(); commit(); },
+  resetView() { view.controls.autoRotate = false; state.zScale = 1; state.L = 7; view.setRange(7, 1); view.resetCamera(); changed(); commit(); },
   setProbe(id, x, y, show) {
     const prev = state.probe;
     state.probe = { rowId: id, x, y, theta: prev?.theta || 0, show: show || prev?.show || { ...DEFAULT_SHOW } };

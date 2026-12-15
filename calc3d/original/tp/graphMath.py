@@ -144,7 +144,7 @@ VERY_LONG_ROW_CHARS = 46    # and even smaller past this
 VALUE_NAMES = {'x', 'y', 'z', 'pi', 'e'}
 FUNCTION_NAMES = {'sin', 'cos', 'tan', 'sqrt', 'ln',
                   'sec', 'cosec', 'cot', 'arcsin', 'arccos', 'arctan',
-                  'abs', 'log'}
+                  'abs', 'log', 'exp', 'asin', 'acos', 'atan', 'csc'}
 OPERATORS = {'+', '-', '*', '/', '^'}
 # Keypad: a 4-column table (no gaps), as in the sketch.
 # None means "the key to my left also covers this cell".
@@ -572,7 +572,9 @@ def tokenize(text):
             word = text[i:j]
             if word not in VALUE_NAMES and word not in FUNCTION_NAMES:
                 if allLettersAreVariables(word):
-                    raise InputError(f'Use * between the letters in "{word}"')
+                    tokens.extend(word)
+                    i = j
+                    continue
                 if len(word) == 1 and word in NUMBER_LETTERS:
                     raise InputError(f'Add a row like {word} = 1 to use '
                                      f'"{word}"')
@@ -584,7 +586,17 @@ def tokenize(text):
             i += 1
         else:
             raise InputError(f'"{c}" is not allowed')
-    return tokens
+    # Insert products in 2xy, 2sin(x), x(y+1) and (x+1)(y-1).
+    result = []
+    for token in tokens:
+        if result and result[-1] != '=' and token != '=':
+            prev = result[-1]
+            if (getTokenKind(prev) in ('value', ')') and
+                    getTokenKind(token) in ('value', 'function', '(') and
+                    not (isNumber(prev) and isNumber(token))):
+                result.append('*')
+        result.append(token)
+    return result
 
 def allLettersAreVariables(word):
     for c in word:
@@ -786,6 +798,8 @@ def getValueOf(token, x, y):
 def applyFunction(name, value):
     # The math library raises ValueError when there is no value,
     # e.g. sqrt(-1), ln(0), arcsin(2); 1/0 raises ZeroDivisionError.
+    if name == 'exp':
+        return math.exp(value)
     if name == 'sin':
         return math.sin(value)
     elif name == 'cos':
@@ -798,15 +812,15 @@ def applyFunction(name, value):
         return math.log(value)
     elif name == 'sec':
         return 1 / math.cos(value)
-    elif name == 'cosec':
+    elif name in ('cosec', 'csc'):
         return 1 / math.sin(value)
     elif name == 'cot':
         return math.cos(value) / math.sin(value)
-    elif name == 'arcsin':
+    elif name in ('arcsin', 'asin'):
         return math.asin(value)
-    elif name == 'arccos':
+    elif name in ('arccos', 'acos'):
         return math.acos(value)
-    elif name == 'arctan':
+    elif name in ('arctan', 'atan'):
         return math.atan(value)
     elif name == 'abs':
         return abs(value)
@@ -1335,8 +1349,17 @@ def getSlope(tokens, x, y, variable):
     else:
         ahead = evaluate(tokens, x, y + h)
         behind = evaluate(tokens, x, y - h)
-    if ahead == None or behind == None:
+    center = evaluate(tokens, x, y)
+    if None in (ahead, behind, center):
         return None
+    # At a corner the left and right slopes still disagree at half a step.
+    gap = abs(ahead - 2 * center + behind)
+    if gap > 1e-5 * h:
+        dx, dy = (h / 2, 0) if variable == 'x' else (0, h / 2)
+        plus = evaluate(tokens, x + dx, y + dy)
+        minus = evaluate(tokens, x - dx, y - dy)
+        if None in (plus, minus) or abs(plus - 2 * center + minus) > 0.4 * gap:
+            return None
     return (ahead - behind) / (2 * h)
 
 def getSecondSlope(tokens, x, y, first, second):

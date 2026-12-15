@@ -669,7 +669,7 @@ def drawInputPanel(app):
             if rowFits(app, i):
                 drawExpressionRow(app, i)
         if app.openMenu != None:
-            drawMenu(app.openMenu)
+            drawMenu(app, app.openMenu)
         else:
             drawKeypad(KEY_LABELS, getKeyRect, drawButton)
 
@@ -699,7 +699,7 @@ def drawKeypad(labels, getRect, drawOneKey):
                 drawOneKey(getRect(row, col), label, fill=KEY_FILL,
                            size=getKeyFontSize(label))
 
-def drawMenu(title):
+def drawMenu(app, title):
     # White panel with a title, a close button, and a cell for each item
     items, columns, cellHeight, nameSize, textSize = MENUS[title]
     left, top, width, height = getMenuRect()
@@ -713,7 +713,13 @@ def drawMenu(title):
         if textSize == None:             # only a name
             drawButton(rect, items[i], fill='white')
         else:
-            drawMenuItem(rect, items[i], nameSize, textSize)
+            item = items[i]
+            if title == 'Tools':
+                command, source = toolCommand(app, item)
+                label = 'Example' if source is None else f'Row {source + 1}'
+                preview = command if len(command) <= 36 else command[:33] + '...'
+                item = (item[0] + ' · ' + label, preview)
+            drawMenuItem(rect, item, nameSize, textSize)
 
 def drawMenuItem(rect, item, nameSize, textSize):
     # The name in bold, and the text a click puts in the row

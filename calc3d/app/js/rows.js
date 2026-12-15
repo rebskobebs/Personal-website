@@ -139,7 +139,7 @@ export class RowList {
       return `<div class="tools"><span class="tools-label">Choose a branch for calculus</span>
         ${chip('upper', 'Upper (+√)')}${chip('lower', 'Lower (−√)')}</div>`;
     }
-    if (info.kind === 'implicit' || (info.kind === 'surface' && info.axis !== 'z' && !info.curve2d) || info.kind === 'psurface') {
+    if (info.kind === 'implicit' || (info.kind === 'surface' && info.axis !== 'z' && !info.curve2d)) {
       return '<div class="muted small">Partial derivatives and tangent planes need a surface written as z = f(x, y).</div>';
     }
     if (isZSurface(info)) {
